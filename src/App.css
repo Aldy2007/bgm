@@ -1,0 +1,27 @@
+/* 自定义样式覆盖 */
+.ant-card-cover img {
+  transition: transform 0.3s ease;
+}
+
+.ant-card:hover .ant-card-cover img {
+  transform: scale(1.05);
+}
+
+.ant-tabs-nav {
+  background: white;
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 24px;
+}
+
+/* 响应式优化 */
+@media (max-width: 768px) {
+  .ant-layout-header {
+    padding: 20px 24px !important;
+  }
+  
+  .ant-layout-content {
+    padding: 16px 24px !important;
+  }
+}
+
