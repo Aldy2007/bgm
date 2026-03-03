@@ -3,43 +3,33 @@ import { config } from './config';
 
 const KV_API_BASE = config.kv.baseUrl;
 const KV_PASSWORD = config.kv.password;
+const ALL_LINKS_KEY = 'bgm_all_links';
 
 export const kvApi = {
-  // 获取番剧的所有观看链接
-  getAnimeLinks: async (subjectId) => {
+  // 获取所有番剧的观看链接
+  getAllLinks: async () => {
     try {
       const response = await axios.get(
-        `${KV_API_BASE}/bgm_links_${subjectId}`,
+        `${KV_API_BASE}/${ALL_LINKS_KEY}`,
         { params: { password: KV_PASSWORD } }
       );
-      return JSON.parse(response.data.data.value || '{"links":[]}');
+      return JSON.parse(response.data.data.value || '{}');
     } catch (error) {
-      // 如果键不存在，返回空链接列表
+      // 如果键不存在，返回空对象
       if (error.response?.status === 404) {
-        return { links: [] };
+        return {};
       }
       throw error;
     }
   },
 
-  // 保存番剧的观看链接
-  saveAnimeLinks: async (subjectId, subjectName, links) => {
-    const data = {
-      subject_id: subjectId,
-      subject_name: subjectName,
-      links: links,
-      updated_at: new Date().toISOString()
-    };
-    
-    console.log('Saving to KV:', `bgm_links_${subjectId}`, data);
-    
+  // 保存所有番剧的观看链接
+  saveAllLinks: async (allLinksData) => {
     const response = await axios.put(
-      `${KV_API_BASE}/bgm_links_${subjectId}`,
-      { value: JSON.stringify(data) },
+      `${KV_API_BASE}/${ALL_LINKS_KEY}`,
+      { value: JSON.stringify(allLinksData) },
       { params: { password: KV_PASSWORD } }
     );
-    
-    console.log('KV save response:', response.data);
     return response.data;
   },
 
@@ -47,20 +37,34 @@ export const kvApi = {
   addAnimeLink: async (subjectId, subjectName, linkName, linkUrl) => {
     console.log('kvApi.addAnimeLink called', { subjectId, subjectName, linkName, linkUrl });
     
-    const existing = await kvApi.getAnimeLinks(subjectId);
-    console.log('Existing links:', existing);
+    const allLinks = await kvApi.getAllLinks();
     
-    const newLinks = [...(existing.links || []), { name: linkName, url: linkUrl }];
-    console.log('New links array:', newLinks);
+    if (!allLinks[subjectId]) {
+      allLinks[subjectId] = {
+        subject_name: subjectName,
+        links: []
+      };
+    }
     
-    await kvApi.saveAnimeLinks(subjectId, subjectName, newLinks);
-    console.log('Links saved successfully');
+    allLinks[subjectId].links.push({ name: linkName, url: linkUrl });
+    allLinks[subjectId].updated_at = new Date().toISOString();
+    
+    await kvApi.saveAllLinks(allLinks);
+    console.log('Link added successfully');
+    
+    return allLinks;
   },
 
   // 删除单个链接
   deleteAnimeLink: async (subjectId, subjectName, linkIndex) => {
-    const existing = await kvApi.getAnimeLinks(subjectId);
-    const newLinks = existing.links.filter((_, index) => index !== linkIndex);
-    await kvApi.saveAnimeLinks(subjectId, subjectName, newLinks);
+    const allLinks = await kvApi.getAllLinks();
+    
+    if (allLinks[subjectId]) {
+      allLinks[subjectId].links = allLinks[subjectId].links.filter((_, index) => index !== linkIndex);
+      allLinks[subjectId].updated_at = new Date().toISOString();
+      await kvApi.saveAllLinks(allLinks);
+    }
+    
+    return allLinks;
   }
 };

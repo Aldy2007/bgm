@@ -22,9 +22,11 @@ function App() {
   const [searchResults, setSearchResults] = useState([]);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [allLinks, setAllLinks] = useState({});
 
   useEffect(() => {
     loadWatchingList();
+    loadAllLinks();
   }, []);
 
   const loadWatchingList = async () => {
@@ -37,6 +39,16 @@ function App() {
       message.error('获取追番列表失败');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadAllLinks = async () => {
+    try {
+      const links = await kvApi.getAllLinks();
+      setAllLinks(links);
+    } catch (error) {
+      console.error('Failed to load links:', error);
+      // 不显示错误消息，静默失败
     }
   };
 
@@ -112,7 +124,11 @@ function App() {
             <Row gutter={[16, 16]}>
               {watchingList.map((item) => (
                 <Col xs={24} sm={12} md={8} lg={6} key={item.subject_id}>
-                  <AnimeCard anime={item} />
+                  <AnimeCard 
+                    anime={item} 
+                    links={allLinks[item.subject_id]?.links || []}
+                    onLinksUpdate={loadAllLinks}
+                  />
                 </Col>
               ))}
             </Row>
@@ -183,31 +199,15 @@ function App() {
   );
 }
 
-function AnimeCard({ anime }) {
+function AnimeCard({ anime, links = [], onLinksUpdate }) {
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
-  const [links, setLinks] = useState([]);
   const [newLinkName, setNewLinkName] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
   const [linkLoading, setLinkLoading] = useState(false);
   const subject = anime.subject;
 
-  // 加载链接列表
-  const loadLinks = async () => {
-    setLinkLoading(true);
-    try {
-      const data = await kvApi.getAnimeLinks(anime.subject_id);
-      setLinks(data.links || []);
-    } catch (error) {
-      console.error('Failed to load links:', error);
-      message.error('加载链接失败');
-    } finally {
-      setLinkLoading(false);
-    }
-  };
-
   const showLinkModal = () => {
     setIsLinkModalOpen(true);
-    loadLinks();
   };
 
   const handleAddLink = async () => {
@@ -235,7 +235,7 @@ function AnimeCard({ anime }) {
       message.success('添加成功');
       setNewLinkName('');
       setNewLinkUrl('');
-      await loadLinks();
+      await onLinksUpdate();
     } catch (error) {
       console.error('Failed to add link:', error);
       console.error('Error details:', error.response?.data || error.message);
@@ -253,7 +253,7 @@ function AnimeCard({ anime }) {
         index
       );
       message.success('删除成功');
-      await loadLinks();
+      await onLinksUpdate();
     } catch (error) {
       console.error('Failed to delete link:', error);
       message.error('删除失败');
